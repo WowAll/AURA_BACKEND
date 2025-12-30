@@ -34,10 +34,11 @@ export class CreateRoomDto {
     maximum: 50,
     default: 10,
   })
+  @IsInt({ message: 'maxParticipants는 정수여야 합니다' })
+  @Min(2, { message: '최소 2명 이상이어야 합니다' })
+  @Max(50, { message: '최대 50명까지 가능합니다' })
   @IsOptional()
   maxParticipants?: number;
-
-
 }
 
 export class RoomMetadata {
@@ -52,8 +53,6 @@ export class RoomMetadata {
 
   @ApiProperty({ description: '최대 참여 인원', example: 10 })
   maxParticipants: number;
-
-
 
   @ApiProperty({ description: '방 생성자', example: '김철수' })
   createdBy: string;
