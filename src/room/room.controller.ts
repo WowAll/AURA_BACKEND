@@ -23,7 +23,7 @@ import { CreateRoomResponse } from './dto/create-room-response.dto';
 
 @Controller('api')
 export class RoomController {
-  constructor(private readonly roomService: RoomService) {}
+  constructor(private readonly roomService: RoomService) { }
 
   /**
    * 방 입장 토큰 발급
@@ -130,7 +130,7 @@ export class RoomController {
       createdBy: dto.userName,
       createdAt: new Date(),
     };
-    this.roomService.saveRoomMetadata(metadata);
+    await this.roomService.saveRoomMetadata(metadata);
 
     // 3. 입장 토큰 생성
     const token = this.roomService.createToken(roomId, dto.userName);
@@ -171,8 +171,8 @@ export class RoomController {
     status: 404,
     description: "방을 찾을 수 없음",
   })
-  getRoomInfo(@Param("roomId") roomId: string): RoomMetadata {
-    const metadata = this.roomService.getRoomMetadata(roomId);
+  async getRoomInfo(@Param("roomId") roomId: string): Promise<RoomMetadata> {
+    const metadata = await this.roomService.getRoomMetadata(roomId);
 
     if (!metadata) {
       throw new NotFoundException(`Room '${roomId}' not found`);
@@ -210,8 +210,8 @@ export class RoomController {
       },
     },
   })
-  getAllRooms() {
-    const rooms = this.roomService.getAllRoomMetadata();
+  async getAllRooms() {
+    const rooms = await this.roomService.getAllRoomMetadata();
     return {
       rooms,
       total: rooms.length,

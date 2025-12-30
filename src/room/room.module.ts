@@ -4,6 +4,7 @@ import { RoomController } from './room.controller';
 import { BotModule } from '../bot/bot.module';
 import { MediaModule } from '../media/media.module';
 import { PeerModule } from '../peer/peer.module';
+import { RedisService } from '../redis/redis.service';
 
 @Module({
   imports: [
@@ -12,7 +13,7 @@ import { PeerModule } from '../peer/peer.module';
     forwardRef(() => BotModule),
   ],
   controllers: [RoomController],
-  providers: [RoomService],
+  providers: [RoomService, RedisService],
   exports: [RoomService],
 })
-export class RoomModule {}
+export class RoomModule { }

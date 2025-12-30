@@ -1,9 +1,8 @@
-version: '3.8'
-
 services:
+  # 백엔드 서버
   aura-server:
     build:
-      context: ./aura-server
+      context: ./
       dockerfile: Dockerfile
     container_name: aura-server
     ports:
@@ -13,19 +12,101 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3002
+      - REDIS_URL=redis://redis:6379
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
-      - MEDIASOUP_ANNOUNCED_IP=${MEDIASOUP_ANNOUNCED_IP:-127.0.0.1}
+      - MEDIASOUP_ANNOUNCED_IP=127.0.0.1
       - MEDIASOUP_WORKERS=${MEDIASOUP_WORKERS:-8}
+      - MEDIASOUP_RTC_MIN_PORT=10000
+      - MEDIASOUP_RTC_MAX_PORT=10100
       - JWT_SECRET=${JWT_SECRET:-JUNGLE_JWT_SECRET_KEY}
       - JWT_EXPIRES_IN=1d
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=postgres
+      - DB_NAME=aura
     restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3002/api/health"]
+      test: [ "CMD", "curl", "-f", "http://localhost:3002/api/health" ]
       interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: aura-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
       timeout: 3s
       retries: 3
-      start_period: 15s
+
+  # PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: aura-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=aura
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Redis Commander (Redis GUI)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: aura-redis-commander
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    restart: unless-stopped
+    depends_on:
+      - redis
+
+  # pgAdmin (PostgreSQL GUI)
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: aura-pgadmin
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@admin.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    restart: unless-stopped
+    depends_on:
+      - postgres
 
 networks:
   default:
     driver: bridge
+
+volumes:
+  redis_data:
+  postgres_data:
+  pgadmin_data:

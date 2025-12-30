@@ -68,6 +68,11 @@ bun run start:dev
 - `FRONTEND_URL`: Frontend URL (기본값: http://localhost:3000)
 - `JWT_SECRET`: JWT 시크릿 키
 - `MEDIASOUP_ANNOUNCED_IP`: 외부 접속 IP (프로덕션 환경에서 필수)
+- `REDIS_URL`: Redis 연결 URL (예: redis://localhost:6379)
+- `REDIS_HOST`: Redis 호스트 (기본값: localhost)
+- `REDIS_PORT`: Redis 포트 (기본값: 6379)
+- `REDIS_PASSWORD`: Redis 비밀번호 (옵션)
+- `REDIS_DB`: Redis DB 인덱스 (옵션)
 - **`MEDIASOUP_WORKERS`**: Mediasoup worker 수 (기본값: CPU 코어 수)
   - 권장: 8 (프로덕션)
   - 테스트: 2-4 (개발)

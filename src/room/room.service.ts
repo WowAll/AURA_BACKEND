@@ -14,6 +14,7 @@ import { RoomResponseDto } from './dto/room-response.dto';
 import { MediaService } from '../media/media.service';
 import { BotService } from '../bot/bot.service';
 import { PeerService } from '../peer/peer.service';
+import { RedisService } from '../redis/redis.service';
 
 /**
  * 방 메타데이터 (REST API용)
@@ -31,15 +32,16 @@ export interface RoomMetadata {
 export class RoomService {
   private readonly logger = new Logger(RoomService.name);
   private rooms: Map<string, Room> = new Map();
-  private roomMetadata: Map<string, RoomMetadata> = new Map();
   private webSocketServer: any = null; // WebSocket Server 참조
+  private readonly roomMetadataHashKey = 'rooms:metadata';
 
   constructor(
     private readonly mediaService: MediaService,
     private readonly peerService: PeerService,
+    private readonly redisService: RedisService,
     @Inject(forwardRef(() => BotService))
     private readonly botService: BotService,
-  ) {}
+  ) { }
 
   /**
    * WebSocket Server 설정 (SignallingGateway에서 호출)
@@ -195,23 +197,44 @@ export class RoomService {
   /**
    * 방 메타데이터 저장 (REST API용)
    */
-  saveRoomMetadata(metadata: RoomMetadata): void {
-    this.roomMetadata.set(metadata.roomId, metadata);
+  async saveRoomMetadata(metadata: RoomMetadata): Promise<void> {
+    const client = this.redisService.getClient();
+    await client.hSet(
+      this.roomMetadataHashKey,
+      metadata.roomId,
+      this.serializeRoomMetadata(metadata),
+    );
     this.logger.log(`Room metadata saved: ${metadata.roomId}`);
   }
 
   /**
    * 방 메타데이터 조회 (REST API용)
    */
-  getRoomMetadata(roomId: string): RoomMetadata | undefined {
-    return this.roomMetadata.get(roomId);
+  async getRoomMetadata(roomId: string): Promise<RoomMetadata | undefined> {
+    const client = this.redisService.getClient();
+    const payload = await client.hGet(this.roomMetadataHashKey, roomId);
+    if (!payload) {
+      return undefined;
+    }
+    return this.deserializeRoomMetadata(payload);
   }
 
   /**
    * 모든 방 메타데이터 조회 (REST API용)
    */
-  getAllRoomMetadata(): RoomMetadata[] {
-    return Array.from(this.roomMetadata.values());
+  async getAllRoomMetadata(): Promise<RoomMetadata[]> {
+    const client = this.redisService.getClient();
+    const entries = await client.hGetAll(this.roomMetadataHashKey);
+    const rooms: RoomMetadata[] = [];
+
+    for (const payload of Object.values(entries)) {
+      const metadata = this.deserializeRoomMetadata(payload);
+      if (metadata) {
+        rooms.push(metadata);
+      }
+    }
+
+    return rooms;
   }
 
   /**
@@ -226,5 +249,33 @@ export class RoomService {
       timestamp: Date.now(),
     };
     return Buffer.from(JSON.stringify(tokenData)).toString('base64');
+  }
+
+  /**
+   * 방 메타데이터 직렬화 (Redis 저장용)
+   */
+  private serializeRoomMetadata(metadata: RoomMetadata): string {
+    return JSON.stringify({
+      ...metadata,
+      createdAt: metadata.createdAt.toISOString(),
+    });
+  }
+
+  /**
+   * 방 메타데이터 역직렬화 (Redis 조회용)
+   */
+  private deserializeRoomMetadata(payload: string): RoomMetadata | undefined {
+    try {
+      const parsed = JSON.parse(payload) as Omit<RoomMetadata, 'createdAt'> & {
+        createdAt: string;
+      };
+      return {
+        ...parsed,
+        createdAt: new Date(parsed.createdAt),
+      };
+    } catch (error) {
+      this.logger.warn(`Failed to parse room metadata: ${error.message}`);
+      return undefined;
+    }
   }
 }
